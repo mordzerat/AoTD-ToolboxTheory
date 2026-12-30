@@ -4,7 +4,7 @@
 
 Manage colony production, trade and supply shortages. The Domain tab and production browser bring these reports into Command.
 
-[Download 2.0.4](https://github.com/mordzerat/AoTD-ToolboxTheory/releases/tag/v2.0.4) · Starsector 0.98.5a-RC10
+[Download 2.0.4](https://github.com/mordzerat/AoTD-ToolboxTheory/releases/tag/v2.0.4) · [SHA-256](https://github.com/mordzerat/AoTD-ToolboxTheory/releases/download/v2.0.4/SHA256SUMS.txt) · Starsector 0.98.5a-RC10
 
 ## Installation
 
@@ -14,18 +14,30 @@ Manage colony production, trade and supply shortages. The Domain tab and product
 
 Enable [xCORE 1.1.0](https://github.com/mordzerat/xCORE/releases/tag/v1.1.0) to use additional CPU cores. Calculations run locally when xCORE is unavailable.
 
-## Command and Intel
+## Features
+
+### Command and Intel
 
 The **Domain** tab loads each section on first use and remembers your last selection. Contract updates still run when you open Command.
 
 xCORE can prepare the Commodity Data log and sort and format shortage bulletins as orders arrive. Even a single order can use a worker. Intel checks the current status of each order when you view the bulletin.
 
-## Production search
+### Production search
 
 When you open the production browser, xCORE can sort blueprints by price and count the entries in each filter. Type part of a blueprint name to search. Direct matches come first, followed by names within two edits of your search. For lists of 64 or more rows, xCORE can rank the matches while the current list stays visible.
 
 [Nexerelin](https://fractalsoftworks.com/forum/index.php?topic=9175) and [Hazard Mining Incorporated](https://fractalsoftworks.com/forum/index.php?topic=13236) add optional market integrations.
 
+## Verification
+
+Run `python tools/verify.py` with Python 3.9 or later to check the manifest, version links and runtime JAR. To check a release, download the ZIP and `SHA256SUMS.txt` into the same folder and pass the ZIP path as the final argument.
+
 ## Development
 
-The release was compiled with Mikohime’s JDK 28 beta, build 29, targeting Java 17. Add Starsector, the mod dependencies and `xCORE.jar` to the compile classpath. Keep xCORE classes out of the mod JAR. Compile the standalone programs in `tests` separately. Run them with assertions enabled (`-ea`) both with and without xCORE.
+The release was compiled with Mikohime’s JDK 28 beta, build 29, targeting Java 17.
+
+Add Starsector, the mod dependencies and `xCORE.jar` to the compile classpath. Keep xCORE classes out of the mod JAR.
+
+Compile the standalone programs in `tests` separately. Run them with assertions enabled (`-ea`) both with and without xCORE.
+
+Work on `master` in [this fork](https://github.com/mordzerat/AoTD-ToolboxTheory). Keep upstream read-only. Never submit pull requests to the original AoTD repositories or companion libraries.
