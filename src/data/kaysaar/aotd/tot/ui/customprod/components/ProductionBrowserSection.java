@@ -55,6 +55,11 @@ public class ProductionBrowserSection implements ExtendedUIPanelPlugin {
 
     protected String prevText = "";
     private ProductionSearch pendingSearch;
+    private static final Comparator<ProductionCustomButton> COST =
+            Comparator.comparing(o -> o.getSpec().getMoneyPrice());
+    private record Opening(List<ProductionCustomButton> buttons, ProductionLayout layout,
+                           boolean ascending, float sectionsHeight, float manufacturerHeight) {}
+    private Opening opening;
 
     protected Boolean isPressingShift = false;
     protected Boolean isPressingCtrl = false;
@@ -131,7 +136,7 @@ public class ProductionBrowserSection implements ExtendedUIPanelPlugin {
                         "totalCost",
                         "Cost",
                         0.17f,
-                        Comparator.comparing(o -> o.getSpec().getMoneyPrice())
+                        COST
                 ));
                 break;
 
@@ -164,7 +169,7 @@ public class ProductionBrowserSection implements ExtendedUIPanelPlugin {
                         "totalCost",
                         "Cost",
                         0.18f,
-                        Comparator.comparing(o -> o.getSpec().getMoneyPrice())
+                        COST
                 ));
                 break;
 
@@ -192,7 +197,7 @@ public class ProductionBrowserSection implements ExtendedUIPanelPlugin {
                         "totalCost",
                         "Cost",
                         0.20f,
-                        Comparator.comparing(o -> o.getSpec().getMoneyPrice())
+                        COST
                 ));
                 break;
 
@@ -219,7 +224,7 @@ public class ProductionBrowserSection implements ExtendedUIPanelPlugin {
                         "totalCost",
                         "Cost",
                         0.20f,
-                        Comparator.comparing(o -> o.getSpec().getMoneyPrice())
+                        COST
                 ));
                 break;
         }
@@ -252,6 +257,7 @@ public class ProductionBrowserSection implements ExtendedUIPanelPlugin {
 
     @Override
     public void createUI() {
+        cancelOpening();
         cancelSearch();
         prevText = "";
         if (contentPanel != null) {
@@ -319,9 +325,7 @@ public class ProductionBrowserSection implements ExtendedUIPanelPlugin {
         textField = tl.addTextField(250, 20, Fonts.DEFAULT_SMALL, 0f);
         contentPanel.addUIElement(tl).inTL(contentPanel.getPosition().getWidth() - 265, 0);
 
-        AoTDProductionUIData.populateByType(prodType);
-
-
+        AoTDProductionUIData.invalidate(prodType);
 
         float remHeight = contentPanel.getPosition().getHeight() - 64 - tl.getPosition().getHeight() - 30 - 20;
         float heightOfManus = getManufacturerPanelHeight();
@@ -339,12 +343,29 @@ public class ProductionBrowserSection implements ExtendedUIPanelPlugin {
 
             ColumnDefinition initialColumn = getColumnDefinition(getInitialSortColumnId());
             if (initialSortButton != null && initialColumn != null) {
+                // Custom columns (including the Armory priority and fleet point sorts) retain
+                // their original game-thread comparators.
+                if (initialColumn.comparator == COST) {
+                    var state = AshMisc.switchState((UITableImpl.SortingState) initialSortButton.getCustomData());
+                    initialSortButton.setChecked(false);
+                    initialSortButton.setCustomData(state);
+                    boolean ascending = state == UITableImpl.SortingState.ASCENDING;
+                    var buttons = List.copyOf(list.getButtonsStorage());
+                    var layout = new ProductionLayout(snapshotRows(buttons, ascending),
+                            Global.getSettings().getModManager().isModEnabled("xcore"));
+                    opening = new Opening(buttons, layout, ascending, sectionsHeight, heightOfManus);
+                    mainPanel.addComponent(contentPanel).inTL(0, 0);
+                    if (layout.ready()) finishOpening();
+                    return;
+                }
                 // The first list.createUI() runs below, after listeners are installed.
                 sortRows(initialSortButton, initialColumn.comparator);
             }
         }
 
-        list.getButtonsStorage().forEach(x -> x.setListener(createListenerForButton(x)));
+        manus.clear();
+        sizes.clear();
+        types.clear();
         list.getButtonsStorage().forEach(x -> {
             manus.merge(x.getSpec().getManufacturer(), 1, Integer::sum);
             manus.merge("All Designs", 1, Integer::sum);
@@ -359,12 +380,55 @@ public class ProductionBrowserSection implements ExtendedUIPanelPlugin {
         sizes = AshMisc.sortByValueDescending(sizes);
         types = AshMisc.sortByValueDescending(types);
 
+        attachRows(sectionsHeight, heightOfManus);
+        mainPanel.addComponent(contentPanel).inTL(0, 0);
+    }
+
+    private ProductionLayout.Input snapshotRows(List<ProductionCustomButton> buttons, boolean ascending) {
+        List<ProductionLayout.Row> rows = new ArrayList<>(buttons.size());
+        for (var button : buttons) {
+            var spec = button.getSpec();
+            rows.add(new ProductionLayout.Row(spec.getMoneyPrice(), spec.getManufacturer(),
+                    spec.getSize(), spec.getTypeString()));
+        }
+        return new ProductionLayout.Input(rows, ascending);
+    }
+
+    private void cancelOpening() {
+        if (opening != null) opening.layout().cancel();
+        opening = null;
+    }
+
+    private void finishOpening() {
+        Opening request = opening;
+        opening = null;
+        var buttons = list.getButtonsStorage();
+        List<ProductionCustomButton> original = request.buttons();
+        ProductionLayout.Result layout;
+        if (original.equals(buttons)) {
+            layout = request.layout().finish();
+        } else {
+            // A custom list may have reset its contents while the job was in flight.
+            request.layout().cancel();
+            original = List.copyOf(buttons);
+            layout = snapshotRows(original, request.ascending()).compute();
+        }
+        buttons.clear();
+        for (int index : layout.order()) buttons.add(original.get(index));
+        manus = layout.designs();
+        sizes = layout.sizes();
+        types = layout.types();
+        prevText = textField.getText();
+        attachRows(request.sectionsHeight(), request.manufacturerHeight());
+    }
+
+    private void attachRows(float sectionsHeight, float heightOfManus) {
+        list.getButtonsStorage().forEach(x -> x.setListener(createListenerForButton(x)));
         list.createUI();
         contentPanel.addComponent(list.getMainPanel()).inTL(-5, 50);
 
         createManufacturerPanel(sectionsHeight, heightOfManus);
         createFilterPanels();
-        mainPanel.addComponent(contentPanel).inTL(0, 0);
     }
 
     protected void createFilterPanels() {
@@ -590,6 +654,7 @@ public class ProductionBrowserSection implements ExtendedUIPanelPlugin {
 
     @Override
     public void clearUI() {
+        cancelOpening();
         cancelSearch();
         if (chooseManufacturerPanel != null) {
             chooseManufacturerPanel.clearUI();
@@ -631,6 +696,10 @@ public class ProductionBrowserSection implements ExtendedUIPanelPlugin {
     @Override
     public void advance(float amount) {
         if (list == null) return;
+        if (opening != null) {
+            if (!opening.layout().ready()) return;
+            finishOpening();
+        }
 
         if (chooseManufacturerPanel != null && chooseManufacturerPanel.isNeedsUpdate()) {
             chooseManufacturerPanel.setNeedsUpdate(false);

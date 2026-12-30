@@ -27,6 +27,8 @@ public class AoTDColonyShortageIntel extends AoTDTradeDemandIntel {
             if (bulletin != null) bulletin.cancel();
             bulletin = null;
             demandSummary = null;
+            // The order has its final volume and market name before it reaches this report.
+            prepareBulletin();
         }
     }
 
@@ -102,15 +104,20 @@ public class AoTDColonyShortageIntel extends AoTDTradeDemandIntel {
         return bulletin;
     }
 
+    private void prepareBulletin() {
+        if (!orders.isEmpty() && Global.getSettings().getModManager().isModEnabled("xcore")) {
+            bulletin().prepare();
+        }
+    }
+
     @Override
     public void createIntelInfo(TooltipMakerAPI info, ListInfoMode mode) {
         info.addPara(getName(), getEventColor(), 0f);
         info.addPara("- Affected colonies: %s", 3f, getEventColor(), String.valueOf(orders.size()));
         info.addPara("- Additional demand: %s", 3f, Color.ORANGE, getDemandSummary());
         info.addPara(hasActiveOrders() ? "- Until next allocation" : "- Buying rush ended", Misc.getGrayColor(), 3f);
-        if (bulletin == null && orders.size() >= 8 && Global.getSettings().getModManager().isModEnabled("xcore")) {
-            bulletin().prepare();
-        }
+        // Transient snapshots are absent after loading a campaign.
+        if (bulletin == null) prepareBulletin();
     }
 
     @Override

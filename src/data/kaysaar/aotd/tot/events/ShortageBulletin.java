@@ -19,6 +19,7 @@ final class ShortageBulletin {
     }
 
     void prepare() {
+        if (prepared != null || cancel != null || entries.isEmpty()) return;
         List<Entry> snapshot = entries;
         cancel = ToolboxJobs.submit(() -> format(snapshot), rows -> prepared = rows, error -> cancel = null);
     }

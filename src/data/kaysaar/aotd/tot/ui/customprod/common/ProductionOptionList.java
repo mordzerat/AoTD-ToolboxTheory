@@ -111,8 +111,9 @@ public class ProductionOptionList implements ExtendedUIPanelPlugin {
     }
     @Override
     public void clearUI() {
-        mainPanel.removeComponent(contentPanel);
-        scrollBarV2.clearItems();
+        // A type switch may close the browser before its first layout arrives.
+        if (contentPanel != null) mainPanel.removeComponent(contentPanel);
+        if (scrollBarV2 != null) scrollBarV2.clearItems();
     }
 
     public void setFilter(ProductionMenuFilterAPI filter) {

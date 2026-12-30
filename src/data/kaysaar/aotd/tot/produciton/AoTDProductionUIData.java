@@ -5,9 +5,11 @@ import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.SpecialItemSpecAPI;
 import com.fs.starfarer.api.campaign.econ.CommoditySpecAPI;
 import data.kaysaar.aotd.tot.produciton.specs.AoTDProductionSpec;
+import data.kaysaar.aotd.tot.produciton.specs.AoTDProductionSpec.AoTDProductionSpecType;
 import data.kaysaar.aotd.tot.produciton.specs.AoTDProductionSpecManager;
 
 
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.function.Function;
@@ -26,31 +28,41 @@ public final class AoTDProductionUIData {
     private static final LinkedHashMap<String, Integer> weaponTypeInfo = new LinkedHashMap<>();
     private static final LinkedHashMap<String, Integer> fighterTypeInfo= new LinkedHashMap<>();
 
-    // ----- getters -----
+    // The browser counts visible rows separately. Keep the full blueprint counts for API
+    // consumers without scanning the learned blueprints three extra times on every open.
+    private static final EnumSet<AoTDProductionSpecType> dirty = EnumSet.noneOf(AoTDProductionSpecType.class);
 
-    public static LinkedHashMap<String, Integer> getItemManInfo() { return itemManInfo; }
+    public static void invalidate(AoTDProductionSpecType type) {
+        if (type != null) dirty.add(type == AoTDProductionSpecType.COMMODITY_ITEM
+                ? AoTDProductionSpecType.SPECIAL_ITEM : type);
+    }
 
-    public static LinkedHashMap<String, Integer> getShipSizeInfo() { return shipSizeInfo; }
-    public static LinkedHashMap<String, Integer> getWeaponSizeInfo() { return weaponSizeInfo; }
+    private static LinkedHashMap<String, Integer> current(AoTDProductionSpecType type, LinkedHashMap<String, Integer> data) {
+        if (dirty.remove(type)) populateByType(type);
+        return data;
+    }
 
-    public static LinkedHashMap<String, Integer> getShipManInfo() { return shipManInfo; }
-    public static LinkedHashMap<String, Integer> getWeaponManInfo() { return weaponManInfo; }
-    public static LinkedHashMap<String, Integer> getFighterManInfo() { return fighterManInfo; }
+    public static LinkedHashMap<String, Integer> getItemManInfo() { return current(AoTDProductionSpecType.SPECIAL_ITEM, itemManInfo); }
+    public static LinkedHashMap<String, Integer> getShipSizeInfo() { return current(AoTDProductionSpecType.SHIP, shipSizeInfo); }
+    public static LinkedHashMap<String, Integer> getWeaponSizeInfo() { return current(AoTDProductionSpecType.WEAPON, weaponSizeInfo); }
+    public static LinkedHashMap<String, Integer> getShipManInfo() { return current(AoTDProductionSpecType.SHIP, shipManInfo); }
+    public static LinkedHashMap<String, Integer> getWeaponManInfo() { return current(AoTDProductionSpecType.WEAPON, weaponManInfo); }
+    public static LinkedHashMap<String, Integer> getFighterManInfo() { return current(AoTDProductionSpecType.FIGHTER, fighterManInfo); }
 
-    public static LinkedHashMap<String, Integer> getShipTypeInfo() { return shipTypeInfo; }
-    public static LinkedHashMap<String, Integer> getWeaponTypeInfo() { return weaponTypeInfo; }
-    public static LinkedHashMap<String, Integer> getFighterTypeInfo() { return fighterTypeInfo; }
+    public static LinkedHashMap<String, Integer> getShipTypeInfo() { return current(AoTDProductionSpecType.SHIP, shipTypeInfo); }
+    public static LinkedHashMap<String, Integer> getWeaponTypeInfo() { return current(AoTDProductionSpecType.WEAPON, weaponTypeInfo); }
+    public static LinkedHashMap<String, Integer> getFighterTypeInfo() { return current(AoTDProductionSpecType.FIGHTER, fighterTypeInfo); }
 
     // ----- routing getters -----
 
     public static LinkedHashMap<String, Integer> getManInfoBasedOnType(AoTDProductionSpec.AoTDProductionSpecType type) {
         if (type == null) return null;
         switch (type) {
-            case SHIP: return shipManInfo;
-            case WEAPON: return weaponManInfo;
-            case FIGHTER: return fighterManInfo;
+            case SHIP: return getShipManInfo();
+            case WEAPON: return getWeaponManInfo();
+            case FIGHTER: return getFighterManInfo();
             case SPECIAL_ITEM:
-            case COMMODITY_ITEM: return itemManInfo; // grouped with special items in your logic
+            case COMMODITY_ITEM: return getItemManInfo();
             default: return null;
         }
     }
@@ -58,8 +70,8 @@ public final class AoTDProductionUIData {
     public static LinkedHashMap<String, Integer> getSizeInfoBasedOnType(AoTDProductionSpec.AoTDProductionSpecType type) {
         if (type == null) return null;
         switch (type) {
-            case SHIP: return shipSizeInfo;
-            case WEAPON: return weaponSizeInfo;
+            case SHIP: return getShipSizeInfo();
+            case WEAPON: return getWeaponSizeInfo();
             default: return null;
         }
     }
@@ -67,9 +79,9 @@ public final class AoTDProductionUIData {
     public static LinkedHashMap<String, Integer> getTypeInfoBasedOnType(AoTDProductionSpec.AoTDProductionSpecType type) {
         if (type == null) return null;
         switch (type) {
-            case SHIP: return shipTypeInfo;
-            case WEAPON: return weaponTypeInfo;
-            case FIGHTER: return fighterTypeInfo;
+            case SHIP: return getShipTypeInfo();
+            case WEAPON: return getWeaponTypeInfo();
+            case FIGHTER: return getFighterTypeInfo();
             default: return null;
         }
     }

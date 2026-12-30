@@ -1,28 +1,28 @@
 # Ashes of the Domain — Theory of Toolbox
 
+**Unofficial fork** maintained by [mordzerat](https://github.com/mordzerat/AoTD-ToolboxTheory). Original mod by [Kaysaar](https://github.com/Kaysaar/AoTD-ToolboxTheory).
+
 Manage colony production, trade and supply shortages. The Domain tab and production browser bring these reports into Command.
 
-[Download 2.0.3](https://github.com/mordzerat/AoTD-ToolboxTheory/releases/tag/v2.0.3) · Starsector 0.98.5a-RC10 · Original mod by [Kaysaar](https://github.com/Kaysaar/AoTD-ToolboxTheory)
+[Download 2.0.4](https://github.com/mordzerat/AoTD-ToolboxTheory/releases/tag/v2.0.4) · Starsector 0.98.5a-RC10
 
 ## Installation
 
 1. Close Starsector and move any previous copy of Theory of Toolbox out of `mods`.
-2. Extract [Ashes.of.The.Domain.-.Theory.of.Toolbox.zip](https://github.com/mordzerat/AoTD-ToolboxTheory/releases/download/v2.0.3/Ashes.of.The.Domain.-.Theory.of.Toolbox.zip) into `mods`. Check that `mod_info.json` and `jars/AoTDToolboxTheory.jar` are inside the same mod folder.
-3. Install [LazyLib 3.0+](https://github.com/LazyWizard/lazylib/releases), [AshLib 2.3.2](https://github.com/mordzerat/Kaysaar-AshLib/releases/tag/v2.3.2), [Building Menu Overhaul 2.2.2](https://github.com/mordzerat/Building-Menu-Overhaul/releases/tag/v2.2.2). Enable the mod and its dependencies in the launcher.
+2. Extract [Ashes.of.The.Domain.-.Theory.of.Toolbox.zip](https://github.com/mordzerat/AoTD-ToolboxTheory/releases/download/v2.0.4/Ashes.of.The.Domain.-.Theory.of.Toolbox.zip) into `mods`. Check that `mod_info.json` and `jars/AoTDToolboxTheory.jar` are inside the same mod folder.
+3. Install [LazyLib 3.0+](https://github.com/LazyWizard/lazylib/releases), [AshLib 2.3.4](https://github.com/mordzerat/Kaysaar-AshLib/releases/tag/v2.3.4), [Building Menu Overhaul 2.2.3](https://github.com/mordzerat/Building-Menu-Overhaul/releases/tag/v2.2.3). Enable the mod and its dependencies in the launcher.
 
 Enable [xCORE 1.1.0](https://github.com/mordzerat/xCORE/releases/tag/v1.1.0) to use additional CPU cores. Calculations run locally when xCORE is unavailable.
-
-Install the [AshLib update](https://github.com/mordzerat/Kaysaar-AshLib/releases/tag/v2.3.2) to load Command tabs on first selection.
 
 ## Command and Intel
 
 The **Domain** tab loads each section on first use and remembers your last selection. Contract updates still run when you open Command.
 
-xCORE can prepare the Commodity Data log and sort and format shortage bulletins with eight or more orders. Intel checks the current status of each order when you view the bulletin.
+xCORE can prepare the Commodity Data log and sort and format shortage bulletins as orders arrive. Even a single order can use a worker. Intel checks the current status of each order when you view the bulletin.
 
 ## Production search
 
-Type part of a blueprint name to filter the list. Direct matches come first. The browser also finds names within two edits of your search. For lists of 64 or more rows, xCORE can rank the matches while the current list stays visible.
+When you open the production browser, xCORE can sort blueprints by price and count the entries in each filter. Type part of a blueprint name to search. Direct matches come first, followed by names within two edits of your search. For lists of 64 or more rows, xCORE can rank the matches while the current list stays visible.
 
 [Nexerelin](https://fractalsoftworks.com/forum/index.php?topic=9175) and [Hazard Mining Incorporated](https://fractalsoftworks.com/forum/index.php?topic=13236) add optional market integrations.
 

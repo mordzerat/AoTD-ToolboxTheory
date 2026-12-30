@@ -16,16 +16,24 @@ public class ShortageBulletinTest {
         assert rows == bulletin.rows();
         if (args.length == 0) return;
         var frame = ProductionSearchTest.campaign();
+        var replaced = new ShortageBulletin(entries.subList(0, 1));
+        replaced.prepare();
+        replaced.cancel();
+        var single = new ShortageBulletin(entries.subList(0, 1));
+        single.prepare();
+        single.prepare();
         var current = new ShortageBulletin(entries);
         current.prepare();
         // Inspect completion before rows() can perform its synchronous fallback.
         var prepared = ShortageBulletin.class.getDeclaredField("prepared");
         prepared.setAccessible(true);
-        for (int i = 0; i < 2000 && prepared.get(current) == null; i++) {
+        for (int i = 0; i < 2000 && (prepared.get(current) == null || prepared.get(single) == null); i++) {
             frame.advance(0);
             Thread.sleep(1);
         }
         assert rows.equals(prepared.get(current));
+        assert List.of(rows.get(2)).equals(prepared.get(single));
+        assert prepared.get(replaced) == null : "obsolete revision delivered";
         var immediate = new ShortageBulletin(entries);
         immediate.prepare();
         assert rows.equals(immediate.rows());
