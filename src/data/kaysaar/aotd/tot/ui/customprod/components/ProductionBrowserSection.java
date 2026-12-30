@@ -54,6 +54,7 @@ public class ProductionBrowserSection implements ExtendedUIPanelPlugin {
     protected ColumnLayout columnLayout;
 
     protected String prevText = "";
+    private ProductionSearch pendingSearch;
 
     protected Boolean isPressingShift = false;
     protected Boolean isPressingCtrl = false;
@@ -251,6 +252,8 @@ public class ProductionBrowserSection implements ExtendedUIPanelPlugin {
 
     @Override
     public void createUI() {
+        cancelSearch();
+        prevText = "";
         if (contentPanel != null) {
             mainPanel.removeComponent(contentPanel);
         }
@@ -336,7 +339,8 @@ public class ProductionBrowserSection implements ExtendedUIPanelPlugin {
 
             ColumnDefinition initialColumn = getColumnDefinition(getInitialSortColumnId());
             if (initialSortButton != null && initialColumn != null) {
-                handleSortButton(initialSortButton, initialColumn.comparator);
+                // The first list.createUI() runs below, after listeners are installed.
+                sortRows(initialSortButton, initialColumn.comparator);
             }
         }
 
@@ -491,43 +495,25 @@ public class ProductionBrowserSection implements ExtendedUIPanelPlugin {
     }
 
     protected void pruneBySearch(ArrayList<ProductionCustomButton> buttons, String rawSearch) {
-        final String searchString = rawSearch.toLowerCase().trim();
-        final int threshold = getSearchLevenshteinThreshold();
+        // A column sort or list rebuild can change the row order while a job is running.
+        ProductionSearch.Query query = snapshotSearch(buttons, rawSearch);
+        List<Integer> matches = pendingSearch == null ? null : pendingSearch.resultFor(query);
+        cancelSearch();
+        if (matches == null) matches = query.rank();
 
-        buttons.removeIf(button -> {
-            String candidate = getSearchString(button);
-            if (candidate == null) return true;
+        List<ProductionCustomButton> rows = new ArrayList<>(buttons);
+        buttons.clear();
+        for (int index : matches) buttons.add(rows.get(index));
+    }
 
-            String normalized = candidate.toLowerCase();
-            int distance = AshMisc.levenshteinDistance(searchString, normalized);
+    private ProductionSearch.Query snapshotSearch(List<ProductionCustomButton> buttons, String rawSearch) {
+        return new ProductionSearch.Query(buttons.stream().map(this::getSearchString).toList(),
+                rawSearch, getSearchLevenshteinThreshold());
+    }
 
-            return distance > threshold && !normalized.contains(searchString);
-        });
-
-        buttons.sort((b1, b2) -> {
-            String s1 = getSearchString(b1);
-            String s2 = getSearchString(b2);
-
-            if (s1 == null) s1 = "";
-            if (s2 == null) s2 = "";
-
-            String s1S = s1.toLowerCase();
-            String s2S = s2.toLowerCase();
-
-            boolean s1Contains = s1S.contains(searchString);
-            boolean s2Contains = s2S.contains(searchString);
-
-            if (s1Contains && !s2Contains) return -1;
-            if (!s1Contains && s2Contains) return 1;
-
-            int distance1 = AshMisc.levenshteinDistance(searchString, s1S);
-            int distance2 = AshMisc.levenshteinDistance(searchString, s2S);
-
-            int cmp = Integer.compare(distance1, distance2);
-            if (cmp != 0) return cmp;
-
-            return s1S.compareTo(s2S);
-        });
+    private void cancelSearch() {
+        if (pendingSearch != null) pendingSearch.cancel();
+        pendingSearch = null;
     }
 
     protected void pruneByFilterPanels(ArrayList<ProductionCustomButton> buttons) {
@@ -604,6 +590,7 @@ public class ProductionBrowserSection implements ExtendedUIPanelPlugin {
 
     @Override
     public void clearUI() {
+        cancelSearch();
         if (chooseManufacturerPanel != null) {
             chooseManufacturerPanel.clearUI();
             chooseManufacturerPanel = null;
@@ -658,8 +645,16 @@ public class ProductionBrowserSection implements ExtendedUIPanelPlugin {
             list.createUI();
         }
         if (textField != null && !prevText.equals(textField.getText())) {
+            cancelSearch();
             prevText = textField.getText();
+            if (AshMisc.isStringValid(prevText) && list.getButtonsStorage().size() >= 64
+                    && Global.getSettings().getModManager().isModEnabled("xcore")) {
+                pendingSearch = ProductionSearch.submit(snapshotSearch(list.getButtonsStorage(), prevText));
+            }
+            if (pendingSearch == null) list.createUI();
+        } else if (pendingSearch != null && pendingSearch.ready()) {
             list.createUI();
+            cancelSearch();
         }
 
         for (ColumnDefinition column : columnDefinitions) {
@@ -669,8 +664,11 @@ public class ProductionBrowserSection implements ExtendedUIPanelPlugin {
     }
 
     protected void handleSortButton(ButtonAPI button, Comparator<ProductionCustomButton> comparator) {
-        if (button == null || comparator == null) return;
-        if (!button.isChecked()) return;
+        if (sortRows(button, comparator)) list.createUI();
+    }
+
+    private boolean sortRows(ButtonAPI button, Comparator<ProductionCustomButton> comparator) {
+        if (button == null || comparator == null || !button.isChecked()) return false;
 
         button.setChecked(false);
 
@@ -680,7 +678,7 @@ public class ProductionBrowserSection implements ExtendedUIPanelPlugin {
         AshMisc.sortByState(list.getButtonsStorage(), newState, comparator);
 
         button.setCustomData(newState);
-        list.createUI();
+        return true;
     }
 
     protected ColumnDefinition getColumnDefinition(String id) {
