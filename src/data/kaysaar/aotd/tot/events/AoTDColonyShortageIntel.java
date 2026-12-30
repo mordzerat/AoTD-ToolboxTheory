@@ -6,18 +6,16 @@ import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
 
 import java.awt.Color;
-import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 /** One saved commodity bulletin per month, containing the actual local orders. */
 public class AoTDColonyShortageIntel extends AoTDTradeDemandIntel {
     private final LinkedHashMap<String, AoTDTradeDemandOrder> orders = new LinkedHashMap<>();
     private boolean published;
+    private transient ShortageBulletin bulletin;
+    private transient String demandSummary;
 
     public AoTDColonyShortageIntel(AoTDTradeDemandEvent.Target target) {
         super(target);
@@ -25,7 +23,11 @@ public class AoTDColonyShortageIntel extends AoTDTradeDemandIntel {
 
     public void addOrder(AoTDTradeDemandOrder order) {
         if (!order.target.commodityId.equals(getEventData().commodityId)) return;
-        orders.putIfAbsent(order.target.marketId, order);
+        if (orders.putIfAbsent(order.target.marketId, order) == null) {
+            if (bulletin != null) bulletin.cancel();
+            bulletin = null;
+            demandSummary = null;
+        }
     }
 
     public Map<String, AoTDTradeDemandOrder> getOrders() {
@@ -79,6 +81,7 @@ public class AoTDColonyShortageIntel extends AoTDTradeDemandIntel {
     }
 
     private String getDemandSummary() {
+        if (demandSummary != null) return demandSummary;
         int min = Integer.MAX_VALUE;
         int max = 0;
         for (AoTDTradeDemandOrder order : orders.values()) {
@@ -86,7 +89,17 @@ public class AoTDColonyShortageIntel extends AoTDTradeDemandIntel {
             max = Math.max(max, order.target.percent);
         }
         if (orders.isEmpty()) return "No orders";
-        return "surplus + " + (min == max ? min + "%" : min + "–" + max + "%");
+        demandSummary = "surplus + " + (min == max ? min + "%" : min + "–" + max + "%");
+        return demandSummary;
+    }
+
+    private ShortageBulletin bulletin() {
+        if (bulletin == null) {
+            bulletin = new ShortageBulletin(orders.values().stream().map(order ->
+                    new ShortageBulletin.Entry(order.target.marketId, AoTDTradeDemandEvent.getScopeName(order.target),
+                            order.target.percent, order.additionalRawDemand)).toList());
+        }
+        return bulletin;
     }
 
     @Override
@@ -95,6 +108,9 @@ public class AoTDColonyShortageIntel extends AoTDTradeDemandIntel {
         info.addPara("- Affected colonies: %s", 3f, getEventColor(), String.valueOf(orders.size()));
         info.addPara("- Additional demand: %s", 3f, Color.ORANGE, getDemandSummary());
         info.addPara(hasActiveOrders() ? "- Until next allocation" : "- Buying rush ended", Misc.getGrayColor(), 3f);
+        if (bulletin == null && orders.size() >= 8 && Global.getSettings().getModManager().isModEnabled("xcore")) {
+            bulletin().prepare();
+        }
     }
 
     @Override
@@ -113,14 +129,13 @@ public class AoTDColonyShortageIntel extends AoTDTradeDemandIntel {
         tooltip.addPara("These local orders arrived after monthly cargo had been assigned. Buyers absorb each colony's remaining allocated surplus and seek an additional reserve. Independent deliveries can ease the shortage.", 10f);
         tooltip.addPara("Reserve percentages use the larger of each colony's monthly supply or demand. Orders take priority over local industry and end before the next allocation.", Misc.getGrayColor(), 8f);
         tooltip.addSectionHeading("Affected Colonies", getEventColor(), getEventBackgroundColor(), Alignment.MID, 15f);
-        List<AoTDTradeDemandOrder> sorted = new ArrayList<>(orders.values());
-        sorted.sort(Comparator.comparing(order -> AoTDTradeDemandEvent.getScopeName(order.target), String.CASE_INSENSITIVE_ORDER));
-        for (AoTDTradeDemandOrder order : sorted) {
+        for (var row : bulletin().rows()) {
+            // Only historical values are cached. Order status can change while the report is visible.
+            AoTDTradeDemandOrder order = orders.get(row.marketId());
             tooltip.setParaFontOrbitron();
-            tooltip.addPara(AoTDTradeDemandEvent.getScopeName(order.target), getEventColor(), 12f);
+            tooltip.addPara(row.marketName(), getEventColor(), 12f);
             tooltip.setParaFontDefault();
-            tooltip.addPara("Additional demand: %s", 5f, Color.ORANGE,
-                    "surplus + " + order.target.percent + "% (" + String.format(Locale.US, "%,d", order.additionalRawDemand) + " units)");
+            tooltip.addPara("Additional demand: %s", 5f, Color.ORANGE, row.description());
             tooltip.addPara("Began: %s", 3f, Misc.getGrayColor(), order.startedOn);
             tooltip.addPara(order.status == AoTDTradeDemandOrder.Status.ACTIVE
                     ? "Until next allocation" : "Buying rush ended", Misc.getGrayColor(), 3f);

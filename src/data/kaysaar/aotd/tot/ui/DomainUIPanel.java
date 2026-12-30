@@ -23,10 +23,14 @@ import data.kaysaar.aotd.tot.ui.production.ProductionLinesUI;
 import org.lwjgl.input.Keyboard;
 
 import java.awt.*;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 public class DomainUIPanel extends CommandUIPlugin {
+    private final Map<ButtonAPI, Consumer<ButtonAPI>> pendingPanels = new HashMap<>();
+    private ButtonAPI defaultSection;
     StarSystemHoldingsUI starSystemAndPlanetUI;
     Object original;
     EconomyCommodityData economyCommodityData;
@@ -66,12 +70,14 @@ public class DomainUIPanel extends CommandUIPlugin {
             panelToShowcase = "star systems & colonies";
         }
         createButtonsAndMainPanels();
+        currentlyChosen = defaultSection;
         for (Map.Entry<ButtonAPI, CustomPanelAPI> buttons : panelMap.entrySet()) {
             if (buttons.getKey().getText().toLowerCase().contains(panelToShowcase)) {
                 currentlyChosen = buttons.getKey();
                 break;
             }
         }
+        createSection(currentlyChosen);
         for (CustomPanelAPI value : panelMap.values()) {
             panelForPlugins.addComponent(value).inTL(0,0);
         }
@@ -87,11 +93,12 @@ public class DomainUIPanel extends CommandUIPlugin {
             }
         }
         this.mainPanel.addComponent(panelForPlugins).inTL(0, 35);
-        economyCommodityData.logCommodityDataIfSelected(panelMap.get(currentlyChosen));
+        if (economyCommodityData != null) economyCommodityData.logCommodityDataIfSelected(panelMap.get(currentlyChosen));
     }
 
     public void clearUI(boolean clearMusic) {
-        ;
+        pendingPanels.clear();
+        defaultSection = null;
         panelMap.clear();
         mainPanel.removeComponent(panelForPlugins);
 
@@ -172,25 +179,43 @@ public class DomainUIPanel extends CommandUIPlugin {
         tradeData.getPosition().rightOfMid(commData,1);
         productionLines.getPosition().rightOfMid(tradeData,1);
 
-        insertStarSystemPanel(customProd);
-        insertCommDataPanel(commData);
-        insertTradeDataPanel(tradeData);
-        insertWarehouseUI(research);
-        if (productionLinesUI == null) {
-            productionLinesUI = new ProductionLinesUI(panelForPlugins.getPosition().getWidth() - 5,
-                    panelForPlugins.getPosition().getHeight());
-        }
-        panelMap.put(productionLines, productionLinesUI.getMainPanel());
+        defaultSection = customProd;
+        deferSection(customProd, this::insertStarSystemPanel);
+        deferSection(commData, this::insertCommDataPanel);
+        deferSection(tradeData, this::insertTradeDataPanel);
+        deferSection(research, this::insertWarehouseUI);
+        deferSection(productionLines, this::insertProductionLines);
         buttonPanel.addUIElement(buttonTooltip).inTL(0, 0);
         buttonPanel.addComponent(panelHelper).inTL(0, 20);
         mainPanel.addComponent(buttonPanel).inTL(0, 10);
 
     }
+
+    void deferSection(ButtonAPI button, Consumer<ButtonAPI> create) {
+        // AshLib uses every entry for hotkeys and fading, including unvisited sections.
+        panelMap.put(button, panelForPlugins.createCustomPanel(1, 1, null));
+        pendingPanels.put(button, create);
+    }
+
+    private boolean createSection(ButtonAPI button) {
+        Consumer<ButtonAPI> create = pendingPanels.remove(button);
+        if (create == null) return false;
+        create.accept(button);
+        return true;
+    }
+
     @Override
     public void resetCurrentPlugin(ButtonAPI newButton) {
+        CustomPanelAPI previous = panelMap.get(newButton);
+        boolean created = createSection(newButton);
+        if (created) {
+            panelForPlugins.removeComponent(previous);
+            panelForPlugins.addComponent(panelMap.get(newButton)).inTL(0, 0);
+        }
         super.resetCurrentPlugin(newButton);
-        economyCommodityData.logCommodityDataIfSelected(panelMap.get(newButton));
+        if (economyCommodityData != null) economyCommodityData.logCommodityDataIfSelected(panelMap.get(newButton));
         CommandTabMemoryManager.getInstance().getTabStates().put(getTabStateId(),newButton.getText().toLowerCase());
+        if (created) return; // Constructors already build the UI.
         if(panelMap.get(newButton).getPlugin() instanceof ExtendedUIPanelPlugin plugin){
 
             if(panelMap.get(newButton).getPlugin() instanceof StarSystemHoldingsUI holdingsUI){
@@ -203,6 +228,13 @@ public class DomainUIPanel extends CommandUIPlugin {
             }
             plugin.createUI();
         }
+    }
+    private void insertProductionLines(ButtonAPI button) {
+        if (productionLinesUI == null) {
+            productionLinesUI = new ProductionLinesUI(panelForPlugins.getPosition().getWidth() - 5,
+                    panelForPlugins.getPosition().getHeight());
+        }
+        panelMap.put(button, productionLinesUI.getMainPanel());
     }
     private void insertStarSystemPanel(ButtonAPI tiedButton) {
         if (starSystemAndPlanetUI == null) {
@@ -228,7 +260,9 @@ public class DomainUIPanel extends CommandUIPlugin {
 
     private void insertTradeDataPanel(ButtonAPI tiedButton) {
         if (economyTradeDealsData == null) {
-            economyTradeDealsData = new EconomyTradeDealsData(EconomyTabListener.WIDTH, EconomyTabListener.HEIGHT);
+            // Initial selection was prepared by the tab listener. A later switch refreshes live contracts.
+            economyTradeDealsData = new EconomyTradeDealsData(EconomyTabListener.WIDTH, EconomyTabListener.HEIGHT,
+                    tiedButton.equals(currentlyChosen));
         }
 
         panelMap.put(tiedButton, economyTradeDealsData.getMainPanel());

@@ -23,8 +23,13 @@ public class EconomyTradeDealsData implements ExtendedUIPanelPlugin {
     TradeContractFactionData data;
 
     public EconomyTradeDealsData(float width, float height) {
+        this(width, height, false);
+    }
+
+    public EconomyTradeDealsData(float width, float height, boolean contractsPrepared) {
         mainPanel = Global.getSettings().createCustom(width, height, this);
-        createUI();
+        if (!contractsPrepared) refreshContracts();
+        buildPanel();
     }
 
     @Override
@@ -32,11 +37,7 @@ public class EconomyTradeDealsData implements ExtendedUIPanelPlugin {
         return mainPanel;
     }
 
-    @Override
-    public void createUI() {
-        if (contentPanel != null) {
-            mainPanel.removeComponent(contentPanel);
-        }
+    public static void refreshContracts() {
         AoTDTradeContractManager.getInstance().getActiveContracts().values().forEach(x->{
             if(x.isIssuedByPlayer()&& AoTDPlayerContractCreatorManager.getCreator(x.getContractTypeId())!=null){
                 PlayerContractCreatorAPI creatorAPI = AoTDPlayerContractCreatorManager.getCreator(x.getContractTypeId());
@@ -44,6 +45,18 @@ public class EconomyTradeDealsData implements ExtendedUIPanelPlugin {
             }
         });
         AoTDTradeContractManager.getInstance().pruneEmptyContracts();
+    }
+
+    @Override
+    public void createUI() {
+        refreshContracts();
+        buildPanel();
+    }
+
+    private void buildPanel() {
+        if (contentPanel != null) {
+            mainPanel.removeComponent(contentPanel);
+        }
         contentPanel = Global.getSettings().createCustom(mainPanel.getPosition().getWidth(), mainPanel.getPosition().getHeight(), null);
         TradeContractUITable.resizeToNewWidth(contentPanel.getPosition().getWidth() - 410);
         if (table == null) {

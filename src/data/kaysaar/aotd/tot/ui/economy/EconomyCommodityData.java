@@ -8,7 +8,10 @@ import com.fs.starfarer.api.input.InputEventAPI;
 import com.fs.starfarer.api.ui.CustomPanelAPI;
 import com.fs.starfarer.api.ui.PositionAPI;
 import com.fs.starfarer.api.util.Misc;
-import data.kaysaar.aotd.tot.scripts.economy.AoTDSectorProductionDemandDataUtils;
+import data.kaysaar.aotd.tot.misc.ToolboxJobs;
+import data.kaysaar.aotd.tot.scripts.commoditydata.AoTDCommodityOnMarket;
+import data.kaysaar.aotd.tot.scripts.trade.contracts.AoTDIsolatedColonySupplyContract;
+import data.kaysaar.aotd.tot.scripts.trade.contracts.AoTDTradeContractManager;
 import data.kaysaar.aotd.tot.scripts.trade.manager.AoTDTradeManager;
 import data.kaysaar.aotd.tot.ui.economy.commoditydata.buttons.FactionChooserButton;
 import data.kaysaar.aotd.tot.ui.economy.commoditydata.buttons.GraphPeriodChosenButton;
@@ -18,6 +21,7 @@ import data.kaysaar.aotd.tot.ui.economy.commoditydata.table.AoTDCommodityProduct
 import data.kaysaar.aotd.tot.ui.economy.commoditydata.detailed.AoTDDetailedCommodityPanel;
 import org.apache.log4j.Logger;
 
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 
@@ -83,17 +87,31 @@ public class EconomyCommodityData implements ExtendedUIPanelPlugin {
         factionIds.add(Factions.NEUTRAL);
         if (!AshMisc.getMarketsUnderPlayer().isEmpty()) factionIds.add(Factions.PLAYER);
         factionIds.addAll(tradeManager.getAllFactionTradeData().keySet());
-        StringBuilder snapshot = new StringBuilder("[AoTD Commodity Data]\nScope\tCommodity\tProduction\tDemand\tNet");
-        for (String factionId : factionIds) {
-            String scope = Factions.NEUTRAL.equals(factionId) ? "Sector" : factionId;
-            for (String commodityId : tradeManager.getPossibleCommoditiesDemandedOrSupplied()) {
-                int production = AoTDSectorProductionDemandDataUtils.getTotalProductionFromFaction(commodityId, factionId);
-                int demand = AoTDSectorProductionDemandDataUtils.getTotalDemandFromFaction(commodityId, factionId);
-                snapshot.append('\n').append(scope).append('\t').append(commodityId)
-                        .append('\t').append(production).append('\t').append(demand).append('\t').append(production - demand);
+        // Read the economy once per selection. Only copied values enter the report job.
+        var commodities = List.copyOf(tradeManager.getPossibleCommoditiesDemandedOrSupplied());
+        var rows = new ArrayList<CommodityReport.Row>();
+        for (var market : Global.getSector().getEconomy().getMarketsCopy()) {
+            String owner = market.getFactionId();
+            for (String id : commodities) {
+                var data = AoTDCommodityOnMarket.getComMarketInstanceSave(market, id).getSupplyDemandData();
+                int supply = data.getTotalRawUnitsFromSupply();
+                int demand = data.getTotalRawUnitsFromDemand();
+                if (supply != 0 || demand != 0) rows.add(new CommodityReport.Row(owner, id, supply, demand));
             }
         }
-        log.info(snapshot.toString());
+        var contracts = new ArrayList<CommodityReport.Contract>();
+        for (var contract : AoTDTradeContractManager.getInstance().getActiveContracts().values()) {
+            if (contract.isExpired() || contract.isTerminated() || contract.isContractFrozen()
+                    || contract instanceof AoTDIsolatedColonySupplyContract) continue;
+            boolean sector = contract.isPrivate() || contract.isIssuedByPlayer();
+            contract.getContractData().forEach((id, data) ->
+                    contracts.add(new CommodityReport.Contract(id, data.getReqMonthly(), sector)));
+        }
+        var report = new CommodityReport(List.copyOf(factionIds), commodities, List.copyOf(rows), List.copyOf(contracts));
+        // This historical log entry is independent of the current panel and never changes game state.
+        if (Global.getSettings().getModManager().isModEnabled("xcore")
+                && ToolboxJobs.submit(report::format, log::info, error -> log.info(report.format())) != null) return;
+        log.info(report.format());
     }
 
     public float widthOfSecondSection = 440;

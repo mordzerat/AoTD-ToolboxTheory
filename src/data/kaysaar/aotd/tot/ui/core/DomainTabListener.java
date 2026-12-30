@@ -8,6 +8,7 @@ import com.fs.starfarer.api.ui.ButtonAPI;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.ui.UIComponentAPI;
 import data.kaysaar.aotd.tot.ui.DomainUIPanel;
+import data.kaysaar.aotd.tot.ui.economy.EconomyTradeDealsData;
 import org.lwjgl.input.Keyboard;
 
 import java.awt.*;
@@ -17,6 +18,11 @@ import static data.kaysaar.aotd.tot.ui.core.EconomyTabListener.HEIGHT;
 import static data.kaysaar.aotd.tot.ui.core.EconomyTabListener.WIDTH;
 
 public class DomainTabListener implements CommandTabListener {
+    // Optional AshLib hook. Older versions still create the Domain tab at Command open.
+    public boolean deferInitialization() {
+        return true;
+    }
+
     @Override
     public String getNameForTab() {
         return "Domain";
@@ -78,6 +84,8 @@ public class DomainTabListener implements CommandTabListener {
         }
         WIDTH = Global.getSettings().getScreenWidth() - button.getPosition().getX();
         HEIGHT = uiComponentAPI.getPosition().getHeight();
+        // Keep campaign changes at Command open even if the player never visits Shipping.
+        EconomyTradeDealsData.refreshContracts();
     }
 
     @Override
