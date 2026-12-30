@@ -1,27 +1,34 @@
-# Ashes of the Domain – Theory of Toolbox
+# Ashes of the Domain — Theory of Toolbox
 
 Theory of Toolbox overhauls Starsector's colony economy and trade. It also provides the production browser used by Vaults of Knowledge.
 
 ## Installation
 
-1. Install [LazyLib 3.0](https://fractalsoftworks.com/forum/index.php?topic=5444), [AshLib 2.3.1](https://fractalsoftworks.com/forum/index.php?topic=30808) and [Building Menu Overhaul 2.2.1](https://fractalsoftworks.com/forum/index.php?topic=31308) or compatible newer versions.
-2. With Starsector closed, extract the [mod release](https://fractalsoftworks.com/forum/index.php?topic=26307) into `mods`. Check that `mod_info.json` sits directly inside the mod folder.
-3. Enable Theory of Toolbox and its dependencies in the launcher.
+This update requires **Theory of Toolbox 2.0.2** for Starsector 0.98.5a-RC10. It replaces `jars/AoTDToolboxTheory.jar` and keeps your existing assets and settings.
 
-[Nexerelin](https://fractalsoftworks.com/forum/index.php?topic=9175) and [Hazard Mining Incorporated](https://fractalsoftworks.com/forum/index.php?topic=13236) have optional market integrations.
+1. Close Starsector. If needed, install [the full mod by Kaysaar](https://github.com/Kaysaar/AoTD-ToolboxTheory/releases/tag/2.0.2) and its dependencies, [LazyLib 3.0+](https://github.com/LazyWizard/lazylib/releases), [AshLib 2.3.1](https://github.com/Kaysaar/Kaysaar-AshLib/releases/tag/2.3.1) and [Building Menu Overhaul 2.2.1](https://github.com/Kaysaar/Building-Menu-Overhaul/releases/tag/2.2.1).
+2. Back up `jars/AoTDToolboxTheory.jar` outside the mod folder.
+3. Extract [AoTD-ToolboxTheory-2.0.2-xcore.1.zip](https://github.com/mordzerat/AoTD-ToolboxTheory/releases/download/v2.0.2-xcore.1/AoTD-ToolboxTheory-2.0.2-xcore.1.zip) into the folder containing this mod’s `mod_info.json`. Allow the existing JAR to be replaced.
+4. Enable the mod and its dependencies in the launcher. Enable [xCORE 1.1.0](https://github.com/mordzerat/xCORE/releases/tag/v1.1.0) for background work.
+
+If xCORE is disabled or busy, calculations run locally. To undo the update, close Starsector and put the original JAR back.
+
+Use the [AshLib update](https://github.com/mordzerat/Kaysaar-AshLib/releases/tag/v2.3.1-xcore.1) to delay loading hidden Command tabs until you select them.
 
 ## Command and Intel
 
-The Domain tab builds each section the first time you select it. It remembers your last selection, and contract updates still run when you open Command.
+The **Domain** tab loads each section on first use and remembers your last selection. Contract updates still run when you open Command.
 
-With [xCORE 1.1.0](https://github.com/mordzerat/xCORE) enabled, a background worker can prepare the Commodity Data log and sort and format colony shortage bulletins with eight or more orders. Intel checks the current status of each order when you view the bulletin.
+xCORE can prepare the Commodity Data log and sort and format shortage bulletins with eight or more orders. Intel checks the current status of each order when you view the bulletin.
 
 ## Production search
 
-Type part of a blueprint name to filter the list. The browser ranks direct matches first and also finds names within two edits of your search.
+Type part of a blueprint name to filter the list. Direct matches come first. The browser also finds names within two edits of your search. For lists of 64 or more rows, xCORE can rank the matches while the current list stays visible.
 
-With xCORE enabled, the browser can match and rank 64 or more rows on a background worker. It keeps the current list visible until results arrive. Searches run locally if jobs are unavailable, busy or late.
+[Nexerelin](https://fractalsoftworks.com/forum/index.php?topic=9175) and [Hazard Mining Incorporated](https://fractalsoftworks.com/forum/index.php?topic=13236) add optional market integrations.
 
 ## Development
 
-Add `xCORE.jar` to the compile classpath only. Rebuild `jars/AoTDToolboxTheory.jar` to include source changes. Compile the Java files in `tests` together outside the mod JAR. Run each test's main class with assertions enabled (`-ea`), first without xCORE and then with xCORE and the `jobs` argument to simulate campaign frames.
+The [release source](https://github.com/mordzerat/AoTD-ToolboxTheory/tree/v2.0.2-xcore.1) targets Java 17. The update was built and tested with Mikohime’s JDK 28 beta, build 29. Add `xCORE.jar` to the compile classpath alongside Starsector and the mod dependencies. Keep xCORE classes out of `AoTDToolboxTheory.jar`.
+
+Compile the programs in `tests` separately. Run them with assertions enabled (`-ea`) both with and without xCORE on the runtime classpath. Pass `jobs` with xCORE enabled to simulate campaign frames.
