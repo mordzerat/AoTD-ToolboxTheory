@@ -12,7 +12,7 @@ Manage colony production, trade and supply shortages. The Domain tab and product
 2. Extract [Ashes.of.The.Domain.-.Theory.of.Toolbox.zip](https://github.com/mordzerat/AoTD-ToolboxTheory/releases/download/v2.0.4/Ashes.of.The.Domain.-.Theory.of.Toolbox.zip) into `mods`. Check that `mod_info.json` and `jars/AoTDToolboxTheory.jar` are inside the same mod folder.
 3. Install [LazyLib 3.0+](https://github.com/LazyWizard/lazylib/releases), [AshLib 2.3.4](https://github.com/mordzerat/Kaysaar-AshLib/releases/tag/v2.3.4), [Building Menu Overhaul 2.2.3](https://github.com/mordzerat/Building-Menu-Overhaul/releases/tag/v2.2.3). Enable the mod and its dependencies in the launcher.
 
-Enable [xCORE 1.1.0](https://github.com/mordzerat/xCORE/releases/tag/v1.1.0) to use additional CPU cores. Calculations run locally when xCORE is unavailable.
+To use additional CPU cores, enable [xCORE](https://github.com/mordzerat/xCORE/releases/latest) 2.2.6 or newer (requires Java 28). Calculations run locally when xCORE is unavailable.
 
 ## Features
 
