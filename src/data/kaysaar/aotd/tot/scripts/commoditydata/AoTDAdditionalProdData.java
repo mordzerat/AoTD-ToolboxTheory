@@ -14,6 +14,19 @@ public class AoTDAdditionalProdData extends MutableStatWithTempMods {
     protected LinkedHashMap<String, Boolean> exactSources = new LinkedHashMap<>();
     public transient LinkedHashMap<String, Float> filledRawAmounts = new LinkedHashMap<>();
     private transient Map<String, TemporaryStatMod> temporaryMods;
+    private transient boolean advancing;
+
+    // Changes whenever any instance may have gained a temporary modifier. Starts at 1,
+    // so stats restored from a save always check once.
+    private static volatile int temporaryModVersion = 1;
+
+    static int getTemporaryModVersion() {
+        return temporaryModVersion;
+    }
+
+    boolean hasTemporaryMods() {
+        return temporaryMods != null && !temporaryMods.isEmpty();
+    }
 
     public AoTDAdditionalProdData() {
         super(0f);
@@ -104,13 +117,20 @@ public class AoTDAdditionalProdData extends MutableStatWithTempMods {
 
     @Override
     public void advance(float days) {
-        super.advance(days);
+        advancing = true;
+        try {
+            super.advance(days);
+        } finally {
+            advancing = false;
+        }
         pruneRemovedSources();
     }
 
     @Override
     public Map<String, TemporaryStatMod> getMods() {
         temporaryMods = super.getMods();
+        // The superclass adds temporary modifiers through this map.
+        if (!advancing && ++temporaryModVersion == 0) temporaryModVersion = 1;
         return temporaryMods;
     }
 
@@ -122,7 +142,7 @@ public class AoTDAdditionalProdData extends MutableStatWithTempMods {
     }
 
     void advanceIfNeeded(float days, boolean cleanSources) {
-        if (temporaryMods != null && !temporaryMods.isEmpty()) {
+        if (hasTemporaryMods()) {
             advance(days);
         } else if (cleanSources) {
             pruneRemovedSources();

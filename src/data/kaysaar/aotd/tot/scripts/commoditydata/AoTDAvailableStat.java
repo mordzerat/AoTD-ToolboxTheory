@@ -1,10 +1,8 @@
 package data.kaysaar.aotd.tot.scripts.commoditydata;
 
-import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.econ.CommodityOnMarketAPI;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
 import com.fs.starfarer.api.combat.MutableStatWithTempMods;
-import com.fs.starfarer.api.util.IntervalUtil;
 
 import java.util.LinkedHashMap;
 
@@ -15,7 +13,12 @@ public class AoTDAvailableStat extends MutableStatWithTempMods {
     AoTDExcDefData data = new AoTDExcDefData();
     private AoTDSupplyDemandData supplyDemandData;
 
-    private transient IntervalUtil dataInterval;
+    // Every commodity in every market advances on each campaign step, so the timer
+    // lives here instead of in a separate object.
+    private transient float dataElapsed;
+    private transient float dataInterval;
+    private transient int temporaryModVersion;
+    private transient boolean hasTemporaryMods;
 
     public static class SavedAdditionalModifiers {
         public AoTDAdditionalProdData production;
@@ -60,12 +63,14 @@ public class AoTDAvailableStat extends MutableStatWithTempMods {
             entry.production = supplyDemandData.additionalProduction;
         } else if (supplyDemandData.additionalProduction != entry.production) {
             supplyDemandData.additionalProduction = entry.production;
+            temporaryModVersion = 0;
         }
 
         if (entry.demand == null) {
             entry.demand = supplyDemandData.additionalDemand;
         } else if (supplyDemandData.additionalDemand != entry.demand) {
             supplyDemandData.additionalDemand = entry.demand;
+            temporaryModVersion = 0;
         }
     }
 
@@ -111,13 +116,21 @@ public class AoTDAvailableStat extends MutableStatWithTempMods {
     public void advance(float days) {
         super.advance(days);
 
-        if (dataInterval == null) {
-            dataInterval = new IntervalUtil(0.1f, 0.2f);
+        if (dataInterval == 0f) dataInterval = nextInterval();
+        dataElapsed += days;
+        boolean flush = dataElapsed >= dataInterval;
+
+        int version = AoTDAdditionalProdData.getTemporaryModVersion();
+        if (version != temporaryModVersion) {
+            temporaryModVersion = version;
+            hasTemporaryMods = findTemporaryMods();
         }
-        dataInterval.advance(days);
-        boolean flush = dataInterval.intervalElapsed();
+        if (!flush && !hasTemporaryMods) return;
+
         if (flush) {
-            float elapsedDays = dataInterval.getElapsed();
+            float elapsedDays = dataElapsed;
+            dataElapsed = 0f;
+            dataInterval = nextInterval();
             if (!data.excess.getMods().isEmpty()) data.excess.advance(elapsedDays);
             if (!data.deficit.getMods().isEmpty()) data.deficit.advance(elapsedDays);
         }
@@ -125,6 +138,17 @@ public class AoTDAvailableStat extends MutableStatWithTempMods {
         if (supplyDemandData != null) {
             supplyDemandData.additionalDemand.advanceIfNeeded(days, flush);
             supplyDemandData.additionalProduction.advanceIfNeeded(days, flush);
+            if (hasTemporaryMods) hasTemporaryMods = findTemporaryMods();
         }
+    }
+
+    private boolean findTemporaryMods() {
+        return supplyDemandData != null
+                && (supplyDemandData.additionalDemand.hasTemporaryMods()
+                || supplyDemandData.additionalProduction.hasTemporaryMods());
+    }
+
+    private static float nextInterval() {
+        return 0.1f + 0.1f * (float) Math.random();
     }
 }

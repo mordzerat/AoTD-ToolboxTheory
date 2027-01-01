@@ -3,7 +3,7 @@
   "name": "zz AoTD - Theory of Toolbox",
   "author": "Kaysaar",
   "utility": false,
-  "version": "2.0.4",
+  "version": "2.0.5",
   "description": "Unofficial fork maintained by mordzerat. Manage colony production, trade and supply shortages. The Domain tab and production browser bring these reports into Command.",
   "gameVersion": "0.98.5a-RC10",
   "jars": [
